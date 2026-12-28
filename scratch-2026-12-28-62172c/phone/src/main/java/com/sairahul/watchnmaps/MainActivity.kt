@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
     private var routePoints: List<GeoPoint> = emptyList()
     private var isNavigating = false
     private var watchConnected = false
+    private var lastRerouteAt = 0L
 
     private val locationRequest = LocationRequest.create().apply {
         priority = LocationRequest.PRIORITY_HIGH_ACCURACY
@@ -52,10 +53,18 @@ class MainActivity : AppCompatActivity() {
             updateUserMarker(location)
             if (watchConnected) watchDataLayer.sendLocation(location)
             if (isNavigating && destination != null && routePoints.isNotEmpty()) {
-                val lastRoutePoint = routePoints.last()
-                if (distanceMeters(GeoPoint(location.latitude, location.longitude), lastRoutePoint) < 35) {
+                val currentPoint = GeoPoint(location.latitude, location.longitude)
+                if (distanceMeters(currentPoint, destination!!) < 35) {
                     isNavigating = false
                     Toast.makeText(this@MainActivity, "You have arrived", Toast.LENGTH_LONG).show()
+                } else {
+                    val nearestRouteDistance = routePoints.minOfOrNull { distanceMeters(currentPoint, it) } ?: 0.0
+                    val now = System.currentTimeMillis()
+                    if (nearestRouteDistance > 70.0 && now - lastRerouteAt > 15000L) {
+                        lastRerouteAt = now
+                        Toast.makeText(this@MainActivity, "Off route — recalculating…", Toast.LENGTH_SHORT).show()
+                        computeRouteAndDisplay()
+                    }
                 }
             }
         }
