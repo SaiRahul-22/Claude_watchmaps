@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Watch n Maps</string>
+    <string name="label_connected">Connected</string>
+    <string name="label_not_connected">Not Connected</string>
+    <string name="label_map">Map</string>
+    <string name="label_distance">%s km</string>
+    <string name="label_time">%s left</string>
+    <string name="label_next_turn">Next: %s</string>
+    <string name="label_off_route">Off route</string>
+    <string name="label_on_route">On route</string>
+    <string name="label_recenter">Re-center</string>
+    <string name="label_zoom_in">Zoom In</string>
+    <string name="label_zoom_out">Zoom Out</string>
+</resources>

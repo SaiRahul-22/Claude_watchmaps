@@ -1,0 +1,36 @@
+<resources>
+    <!-- Dark theme for watch app -->
+    <style name="Theme.WatchNMaps.Dark" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Primary colors - adapted for small screen -->
+        <item name="colorPrimary">#6C5CE7</item>
+        <item name="colorPrimaryContainer">#EDE9F5</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorOnPrimaryContainer">#1D1B31</item>
+
+        <!-- Secondary colors -->
+        <item name="colorSecondary">#A78BFA</item>
+        <item name="colorSecondaryContainer">#F4E6FF</item>
+        <item name="colorOnSecondary">#1D1B31</item>
+        <item name="colorOnSecondaryContainer">#FFFFFF</item>
+
+        <!-- Background - dark for battery savings -->
+        <item name="android:colorBackground">#121212</item>
+        <item name="colorSurface">#1E1E1E</item>
+        <item name="colorOnSurface">#E0E0E0</item>
+
+        <!-- Navigation -->
+        <item name="colorNavigationBar">#121212</item>
+        <item name="colorOnNavigationBar">#E0E0E0</item>
+
+        <!-- Status bar -->
+        <item name="android:statusBarColor">#121212</item>
+    </style>
+
+    <!-- Watch text sizes adapted for small screen -->
+    <dimen name="text_size_normal">14sp</dimen>
+    <dimen name="text_size_large">18sp</dimen>
+    <dimen name="text_size_xlarge">24sp</dimen>
+    <dimen name="padding_small">8dp</dimen>
+    <dimen name="padding_medium">16dp</dimen>
+    <dimen name="padding_large">24dp</dimen>
+</resources>

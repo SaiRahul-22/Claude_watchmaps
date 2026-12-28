@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Watch n Maps</string>
+    <string name="action_search">Search</string>
+    <string name="action_connect_watch">Connect to Watch</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="menu_settings">Settings</string>
+    <string name="label_current_location">Current Location</string>
+    <string name="label_destination">Destination</string>
+    <string name="label_route">Route</string>
+    <string name="label_start">Start Navigation</string>
+    <string name="label_stop">Stop</string>
+    <string name="label_connected">Watch Connected</string>
+    <string name="label_not_connected">Watch Not Connected</string>
+    <string name="label_estimating">Estimating route...</string>
+    <string name="label_rerouting">Re-routing...</string>
+    <string name="label_distance">Distance: %s km</string>
+    <string name="label_time">Time left: %s</string>
+    <string name="label_next_turn">Next turn: %s</string>
+    <string name="label_off_route">Off route</string>
+    <string name="label_on_route">On route</string>
+</resources>

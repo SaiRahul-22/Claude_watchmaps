@@ -1,0 +1,28 @@
+<resources>
+    <!-- Dark theme for phone app -->
+    <style name="Theme.WatchNMaps.Dark" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Primary colors -->
+        <item name="colorPrimary">#6C5CE7</item>
+        <item name="colorPrimaryContainer">#EDE9F5</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorOnPrimaryContainer">#1D1B31</item>
+
+        <!-- Secondary colors -->
+        <item name="colorSecondary">#A78BFA</item>
+        <item name="colorSecondaryContainer">#F4E6FF</item>
+        <item name="colorOnSecondary">#1D1B31</item>
+        <item name="colorOnSecondaryContainer">#FFFFFF</item>
+
+        <!-- Background -->
+        <item name="android:colorBackground">#121212</item>
+        <item name="colorSurface">#1E1E1E</item>
+        <item name="colorOnSurface">#E0E0E0</item>
+
+        <!-- Navigation -->
+        <item name="colorNavigationBar">#121212</item>
+        <item name="colorOnNavigationBar">#E0E0E0</item>
+
+        <!-- Status bar -->
+        <item name="android:statusBarColor">#121212</item>
+    </style>
+</resources>
