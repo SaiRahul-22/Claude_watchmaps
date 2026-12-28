@@ -95,6 +95,7 @@ class MainActivity : AppCompatActivity() {
     private var routeRequestInFlight = false
     private var isDarkMode = false
     private var mapReady = false
+    private var firstGpsFix = true
 
     private val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2500L)
         .setMinUpdateIntervalMillis(1200L)
@@ -104,7 +105,12 @@ class MainActivity : AppCompatActivity() {
         override fun onLocationResult(result: LocationResult) {
             val location = result.lastLocation ?: return
             currentLocation = location
+            if (firstGpsFix && destination == null) {
+                map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.latitude, location.longitude), 16.5))
+                firstGpsFix = false
+            }
             updateMapOverlays()
+            if (isNavigating) map?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(location.latitude, location.longitude)))
             if (destination != null && routePoints.isEmpty() && !routeRequestInFlight) computeRouteAndDisplay()
             if (watchConnected) watchDataLayer.sendLocation(location)
             if (isNavigating && destination != null && routePoints.isNotEmpty()) {
@@ -358,7 +364,8 @@ class MainActivity : AppCompatActivity() {
             location?.let {
                 currentLocation = it
                 updateMapOverlays()
-                if (map != null && destination == null) map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.latitude, it.longitude), 16.5))
+                if (destination == null) map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.latitude, it.longitude), 16.5))
+                firstGpsFix = false
             }
         }
     }
@@ -431,7 +438,9 @@ class MainActivity : AppCompatActivity() {
         val bounds = LatLngBounds.Builder().apply {
             routePoints.forEach { include(LatLng(it.latitude, it.longitude)) }
         }.build()
-        map?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 88))
+        val here = currentLocation
+        if (here != null) map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(here.latitude, here.longitude)).zoom(16.5).tilt(42.0).build()))
+        else map?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 88))
     }
 
     private fun syncNavigationToWatch() {
