@@ -67,7 +67,7 @@
         android:layout_marginBottom="172dp"
         android:background="#DDFFFFFF"
         android:padding="3dp"
-        android:text="© OpenStreetMap contributors"
+        android:text="© OpenStreetMap · HOT style by HOT/OSM France"
         android:textColor="#5F6368"
         android:textSize="9sp" />
 
