@@ -87,8 +87,6 @@ class MainActivity : AppCompatActivity() {
             val location = result.lastLocation ?: return
             acceptLocation(location)
             if (isNavigating) mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
-            if (destination != null && routePoints.isEmpty() && !routeRequestInFlight) computeRouteAndDisplay()
-            if (watchConnected) watchDataLayer.sendLocation(location)
             if (isNavigating && destination != null && routePoints.isNotEmpty()) {
                 val currentPoint = GeoPoint(location.latitude, location.longitude)
                 if (distanceMeters(currentPoint, destination!!) < 35.0) {
@@ -358,7 +356,6 @@ class MainActivity : AppCompatActivity() {
             mapView.controller.setZoom(16.5)
         }
         firstGpsFix = false
-        if (destination != null && routePoints.isEmpty() && !routeRequestInFlight) computeRouteAndDisplay()
         if (watchConnected) watchDataLayer.sendLocation(location)
     }
 
