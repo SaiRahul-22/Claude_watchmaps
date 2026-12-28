@@ -12,6 +12,8 @@ import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 import com.google.gson.JsonParser
 import org.maplibre.android.MapLibre
+import org.maplibre.android.RenderingEngine
+import org.maplibre.android.WellKnownTileServer
 import okhttp3.OkHttpClient
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.camera.CameraPosition
@@ -82,9 +84,9 @@ class WatchMainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HttpRequestUtil.setOkHttpClient(OkHttpClient.Builder().addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", "MapsWear/1.3 (https://github.com/SaiRahul-22/Claude_watchmaps)").build())
+            chain.proceed(chain.request().newBuilder().header("User-Agent", "MapsWear/1.5 (https://github.com/SaiRahul-22/Claude_watchmaps)").build())
         }.build())
-        MapLibre.getInstance(this)
+        MapLibre.getInstance(this, null, WellKnownTileServer.MapLibre, RenderingEngine.Type.OPENGL)
         setContentView(R.layout.activity_main)
         mapView = findViewById(R.id.mapView)
         mapView.onCreate(savedInstanceState)
