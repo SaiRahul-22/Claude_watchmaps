@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private var searchTask: Runnable? = null
     private var searchSequence = 0
     private var routeSequence = 0
+    private var routeRequestInFlight = false
 
     private val locationRequest = LocationRequest.create().apply {
         priority = LocationRequest.PRIORITY_HIGH_ACCURACY
@@ -71,6 +72,7 @@ class MainActivity : AppCompatActivity() {
             val location = result.lastLocation ?: return
             currentLocation = location
             updateUserMarker(location, firstFix = userMarker == null)
+            if (destination != null && routePoints.isEmpty() && !routeRequestInFlight) computeRouteAndDisplay()
             if (watchConnected) watchDataLayer.sendLocation(location)
             if (isNavigating && destination != null && routePoints.isNotEmpty()) {
                 val currentPoint = GeoPoint(location.latitude, location.longitude)
@@ -346,6 +348,7 @@ class MainActivity : AppCompatActivity() {
         }
         val dest = destination ?: return
         val requestId = ++routeSequence
+        routeRequestInFlight = true
         val url = "https://router.project-osrm.org/route/v1/driving/${origin.longitude},${origin.latitude};${dest.longitude},${dest.latitude}?overview=full&geometries=geojson&steps=true"
         Thread {
             try {
@@ -364,6 +367,7 @@ class MainActivity : AppCompatActivity() {
                     val distance = route.get("distance").asDouble
                     val duration = route.get("duration").asDouble
                     runOnUiThread {
+                        routeRequestInFlight = false
                         if (requestId != routeSequence) return@runOnUiThread
                         routePoints = points
                         routeDistanceMeters = distance
@@ -377,6 +381,7 @@ class MainActivity : AppCompatActivity() {
             } catch (error: Exception) {
                 Timber.e(error, "Route request failed")
                 runOnUiThread {
+                    routeRequestInFlight = false
                     if (requestId == routeSequence) {
                         routeInfo.text = "Couldn't calculate route. Try another destination."
                         Toast.makeText(this, error.localizedMessage ?: "Route failed", Toast.LENGTH_LONG).show()
