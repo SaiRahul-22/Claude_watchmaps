@@ -14,8 +14,8 @@ android {
         applicationId = "com.sairahul.watchnmaps"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -67,8 +67,8 @@ dependencies {
     // GMS Location for user tracking
     implementation("com.google.android.gms:play-services-location:21.0.1")
 
-    // OSMDroid for OpenStreetMap
-    implementation("org.osmdroid:osmdroid-android:6.1.18")
+    // MapLibre vector maps with OpenFreeMap styles
+    implementation("org.maplibre.gl:android-sdk-opengl:11.8.0")
 
     // Networking
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
