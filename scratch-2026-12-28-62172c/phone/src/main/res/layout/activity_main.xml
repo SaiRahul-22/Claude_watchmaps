@@ -95,7 +95,7 @@
         android:layout_marginBottom="178dp"
         android:background="#CCFFFFFF"
         android:padding="3dp"
-        android:text="© OpenStreetMap · © OpenMapTiles"
+        android:text="© OpenStreetMap · © OpenMapTiles · OpenFreeMap"
         android:textColor="#5F6368"
         android:textSize="9sp" />
 
