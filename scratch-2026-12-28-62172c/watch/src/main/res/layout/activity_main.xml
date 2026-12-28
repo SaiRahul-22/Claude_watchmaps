@@ -13,6 +13,19 @@
         android:clickable="true"
         android:enabled="true" />
 
+    <TextView
+        android:id="@+id/mapAttribution"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentEnd="true"
+        android:layout_margin="4dp"
+        android:background="#CCFFFFFF"
+        android:padding="2dp"
+        android:text="© OpenStreetMap contributors"
+        android:textColor="#555555"
+        android:textSize="7sp" />
+
     <!-- Connection status overlay -->
     <LinearLayout
         android:id="@+id/connectionOverlay"
