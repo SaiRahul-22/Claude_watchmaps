@@ -1,58 +1,56 @@
 package com.sairahul.watchnmaps
 
 import android.content.Context
-import android.util.Log
 import com.google.android.gms.wearable.Wearable
-import com.google.android.gms.wearable.MessageClient
-import com.google.android.gms.wearable.Node
 import org.osmdroid.util.GeoPoint
 import timber.log.Timber
 
 class AndroidWearableDataLayer(private val context: Context) {
+    private val nodeClient = Wearable.getNodeClient(context)
+    private val messageClient = Wearable.getMessageClient(context)
+    @Volatile private var connectedNodeId: String? = null
 
-    private val messageClient: MessageClient = Wearable.getMessageClient(context)
-    private var connectedNodeId: String? = null
-
-    init {
-        updateConnectedNodes()
+    fun connectToWatch(onResult: (Boolean, String) -> Unit) {
+        nodeClient.connectedNodes
+            .addOnSuccessListener { nodes ->
+                val node = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
+                connectedNodeId = node?.id
+                if (node == null) onResult(false, "No paired watch found. Open the watch app and keep Bluetooth enabled.")
+                else {
+                    onResult(true, "Connected to ${node.displayName}")
+                    sendJson("""{"type":"connection_status","connected":true}""")
+                }
+            }
+            .addOnFailureListener { error ->
+                connectedNodeId = null
+                Timber.e(error, "Unable to discover watch")
+                onResult(false, "Could not find watch: ${error.localizedMessage ?: "connection error"}")
+            }
     }
 
-    private fun updateConnectedNodes() {
-        Wearable.getNodeClient(context).connectedNodes.addOnSuccessListener { nodes ->
-            connectedNodeId = nodes.firstOrNull { it.isNearby }?.id ?: nodes.firstOrNull()?.id
-            Timber.d("Connected node ID: $connectedNodeId")
-        }
-    }
-
-    fun connectToWatch() {
-        updateConnectedNodes()
-    }
-
-    fun disconnectFromWatch() {
-        connectedNodeId = null
+    fun sendLocation(location: android.location.Location) {
+        sendJson("""{"type":"location_update","lat":${location.latitude},"lon":${location.longitude}}""")
     }
 
     fun sendNavigationStart(lat: Double, lon: Double) {
-        val payload = """{"type":"navigation_start","lat":$lat,"lon":$lon}"""
-        sendMessage("/watch/navigation_start", payload)
+        sendJson("""{"type":"navigation_start","lat":$lat,"lon":$lon}""")
     }
 
     fun sendRouteToWatch(routePoints: List<GeoPoint>) {
-        val pointsStr = routePoints.joinToString("|") { "${it.longitude},${it.latitude}" }
-        sendMessage("/watch/route", pointsStr)
+        val points = routePoints.joinToString(",") { """["${it.longitude}","${it.latitude}"]""" }
+        sendJson("""{"type":"route","points":[$points]}""")
     }
 
-    fun sendConnectionStatus(connected: Boolean) {
-        sendMessage("/watch/connection_status", connected.toString())
-    }
-
-    private fun sendMessage(path: String, payload: String) {
-        val nodeId = connectedNodeId ?: run {
-            updateConnectedNodes()
+    fun sendJson(payload: String) {
+        val nodeId = connectedNodeId
+        if (nodeId == null) {
+            connectToWatch { connected, _ -> if (connected) sendJson(payload) }
             return
         }
-        messageClient.sendMessage(nodeId, path, payload.toByteArray())
-            .addOnSuccessListener { Timber.d("Message sent: $path") }
-            .addOnFailureListener { e -> Timber.e(e, "Failed to send message: $path") }
+        messageClient.sendMessage(nodeId, "/watch/data", payload.toByteArray(Charsets.UTF_8))
+            .addOnFailureListener { error ->
+                Timber.e(error, "Failed sending watch data")
+                connectedNodeId = null
+            }
     }
 }
