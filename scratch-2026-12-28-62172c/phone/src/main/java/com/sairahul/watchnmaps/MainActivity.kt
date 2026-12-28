@@ -313,7 +313,7 @@ class MainActivity : AppCompatActivity() {
         val eta = System.currentTimeMillis() + routeDurationSeconds.toLong() * 1000L
         val etaText = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(eta))
         routeInfo.text = "${formatDistance(routeDistanceMeters)}  •  ${formatDuration(routeDurationSeconds)}  •  Arrive $etaText"
-        mapView.controller.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 90)
+        mapView.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 90)
         if (!watchConnected) connectToWatch()
     }
 
@@ -399,7 +399,7 @@ class MainActivity : AppCompatActivity() {
             setPoints(routePoints)
         }
         mapView.overlays.add(routePolyline)
-        if (routePoints.isNotEmpty()) mapView.controller.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 80)
+        if (routePoints.isNotEmpty()) mapView.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 80)
         mapView.invalidate()
     }
 
