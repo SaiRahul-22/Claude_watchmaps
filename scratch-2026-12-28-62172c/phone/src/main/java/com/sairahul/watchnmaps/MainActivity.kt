@@ -515,8 +515,8 @@ class MainActivity : AppCompatActivity() {
                     val distance = route.get("distance").asDouble
                     val duration = route.get("duration").asDouble
                     runOnUiThread {
-                        routeRequestInFlight = false
                         if (requestId != routeSequence) return@runOnUiThread
+                        routeRequestInFlight = false
                         routePoints = points
                         routeDistanceMeters = distance
                         routeDurationSeconds = duration
