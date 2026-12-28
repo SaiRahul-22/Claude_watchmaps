@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.gson.JsonParser
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -84,13 +85,7 @@ class MainActivity : AppCompatActivity() {
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             val location = result.lastLocation ?: return
-            currentLocation = location
-            if (firstGpsFix && destination == null) {
-                mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
-                mapView.controller.setZoom(16.5)
-                firstGpsFix = false
-            }
-            updateMapOverlays()
+            acceptLocation(location)
             if (isNavigating) mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
             if (destination != null && routePoints.isEmpty() && !routeRequestInFlight) computeRouteAndDisplay()
             if (watchConnected) watchDataLayer.sendLocation(location)
@@ -318,43 +313,104 @@ class MainActivity : AppCompatActivity() {
 
     private data class PlaceResult(val name: String, val subtitle: String, val lat: Double, val lon: Double)
 
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     private fun requestLocationPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        if (!hasLocationPermission()) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1001)
         } else startLocationUpdates()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1001 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startLocationUpdates()
-        else if (requestCode == 1001) Toast.makeText(this, "Allow precise location to use navigation", Toast.LENGTH_LONG).show()
+        if (requestCode == 1001 && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+            startLocationUpdates()
+            requestCurrentLocation { }
+        } else if (requestCode == 1001) {
+            routeInfo.text = "Location permission is required to show your position and calculate routes."
+            Toast.makeText(this, "Allow location access to use MapsWear", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun startLocationUpdates() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
-        fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback, mainLooper)
-        fusedLocationClient.lastLocation.addOnSuccessListener { location ->
-            location?.let {
-                currentLocation = it
-                updateMapOverlays()
-                if (destination == null) {
-                    mapView.controller.animateTo(GeoPoint(it.latitude, it.longitude))
-                    mapView.controller.setZoom(16.5)
+        if (!hasLocationPermission()) return
+        try {
+            fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback, mainLooper)
+                .addOnFailureListener { error ->
+                    Timber.e(error, "Location updates could not start")
+                    runOnUiThread { routeInfo.text = "Location unavailable. Check Android location settings." }
                 }
-                firstGpsFix = false
+            fusedLocationClient.lastLocation.addOnSuccessListener { location ->
+                if (location != null) acceptLocation(location)
             }
+        } catch (error: SecurityException) {
+            Timber.e(error, "Location permission changed")
+        }
+    }
+
+    private fun acceptLocation(location: Location) {
+        currentLocation = location
+        updateMapOverlays()
+        if (destination == null && firstGpsFix) {
+            mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
+            mapView.controller.setZoom(16.5)
+        }
+        firstGpsFix = false
+        if (destination != null && routePoints.isEmpty() && !routeRequestInFlight) computeRouteAndDisplay()
+        if (watchConnected) watchDataLayer.sendLocation(location)
+    }
+
+    private fun requestCurrentLocation(onReady: (Location) -> Unit) {
+        if (!hasLocationPermission()) {
+            requestLocationPermission()
+            routeInfo.text = "Allow location access to find your current position."
+            return
+        }
+        routeInfo.text = "Getting your current location…"
+        try {
+            fusedLocationClient.getCurrentLocation(
+                Priority.PRIORITY_HIGH_ACCURACY,
+                CancellationTokenSource().token
+            ).addOnSuccessListener { fresh ->
+                if (fresh != null) {
+                    acceptLocation(fresh)
+                    onReady(fresh)
+                } else {
+                    fusedLocationClient.lastLocation.addOnSuccessListener { cached ->
+                        if (cached != null) {
+                            acceptLocation(cached)
+                            onReady(cached)
+                        } else {
+                            startLocationUpdates()
+                            routeInfo.text = "Waiting for a GPS fix. Keep location enabled and try again."
+                            Toast.makeText(this, "Waiting for GPS. Try again outdoors or near a window.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }.addOnFailureListener { error ->
+                Timber.e(error, "Unable to get current location")
+                startLocationUpdates()
+                routeInfo.text = "Couldn't get location. Check Android location settings and try again."
+            }
+        } catch (error: SecurityException) {
+            Timber.e(error, "Location permission missing")
+            routeInfo.text = "Allow location access to use navigation."
         }
     }
 
     private fun recenterOnMe() {
         val location = currentLocation
-        if (location == null) {
-            Toast.makeText(this, "Waiting for GPS location…", Toast.LENGTH_SHORT).show()
-            startLocationUpdates()
-            return
+        if (location != null) {
+            mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
+            mapView.controller.setZoom(17.0)
+        } else {
+            requestCurrentLocation { fresh ->
+                mapView.controller.animateTo(GeoPoint(fresh.latitude, fresh.longitude))
+                mapView.controller.setZoom(17.0)
+            }
         }
-        mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
-        mapView.controller.setZoom(17.0)
     }
 
     private fun connectToWatch(onConnected: (() -> Unit)? = null) {
@@ -392,7 +448,9 @@ class MainActivity : AppCompatActivity() {
         updateMapOverlays()
         routeInfo.text = "Finding route from your location…"
         if (currentLocation != null) computeRouteAndDisplay()
-        else routeInfo.text = "Getting your location to calculate a route…"
+        else requestCurrentLocation {
+            if (destination != null && !routeRequestInFlight) computeRouteAndDisplay()
+        }
     }
 
     private fun startNavigation() {
@@ -401,8 +459,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (currentLocation == null) {
-            Toast.makeText(this, "Waiting for GPS location…", Toast.LENGTH_SHORT).show()
-            startLocationUpdates()
+            requestCurrentLocation {
+                if (destination != null) computeRouteAndDisplay { beginNavigation() }
+            }
             return
         }
         if (routePoints.isEmpty() || routeRequestInFlight) {
@@ -419,7 +478,8 @@ class MainActivity : AppCompatActivity() {
         isNavigating = true
         setNavigationButtons(true)
         updateNavigationProgress()
-        if (watchConnected) syncNavigationToWatch() else connectToWatch()
+        if (watchConnected) syncNavigationToWatch()
+        else connectToWatch { syncNavigationToWatch() }
         if (routePoints.isNotEmpty()) {
             mapView.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 88)
         }
@@ -562,7 +622,7 @@ class MainActivity : AppCompatActivity() {
         mapView.onResume()
         mainHandler.removeCallbacks(phoneHeartbeat)
         mainHandler.post(phoneHeartbeat)
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startLocationUpdates()
+        if (hasLocationPermission()) startLocationUpdates()
     }
 
     override fun onPause() {
