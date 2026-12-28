@@ -431,7 +431,7 @@ class MainActivity : AppCompatActivity() {
         val dest = destination ?: return
         if (!watchConnected) return
         watchDataLayer.sendNavigationBundle(
-            routePoints, location.latitude, location.longitude,
+            routePoints.map { it.latitude to it.longitude }, location.latitude, location.longitude,
             dest.latitude, dest.longitude, destinationName,
             routeDistanceMeters, routeDurationSeconds
         )
