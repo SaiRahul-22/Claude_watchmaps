@@ -84,6 +84,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:id="@+id/distanceText"
             android:text="Distance: -- km"
             android:textColor="#FFFFFF"
             android:textSize="10sp" />
@@ -92,6 +93,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:id="@+id/timeText"
             android:text="Time: -- min"
             android:textColor="#FFFFFF"
             android:textSize="10sp" />
