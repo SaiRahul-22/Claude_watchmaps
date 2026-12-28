@@ -5,7 +5,6 @@ import android.location.Location
 import com.google.android.gms.wearable.Wearable
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
-import org.osmdroid.util.GeoPoint
 import timber.log.Timber
 
 class AndroidWearableDataLayer(private val context: Context) {
@@ -18,9 +17,8 @@ class AndroidWearableDataLayer(private val context: Context) {
             .addOnSuccessListener { nodes ->
                 val node = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
                 connectedNodeId = node?.id
-                if (node == null) {
-                    onResult(false, "No connected watch found. Open MapsWear on the watch and keep Bluetooth enabled.")
-                } else {
+                if (node == null) onResult(false, "No connected watch found. Open MapsWear on the watch and keep Bluetooth enabled.")
+                else {
                     onResult(true, "Connected to ${node.displayName}")
                     sendJson("""{"type":"connection_status","connected":true}""")
                 }
@@ -37,7 +35,7 @@ class AndroidWearableDataLayer(private val context: Context) {
     }
 
     fun sendNavigationBundle(
-        routePoints: List<GeoPoint>,
+        routePoints: List<Pair<Double, Double>>,
         currentLat: Double,
         currentLon: Double,
         destinationLat: Double,
@@ -46,15 +44,14 @@ class AndroidWearableDataLayer(private val context: Context) {
         distanceMeters: Double,
         durationSeconds: Double
     ) {
-        // Keep the Wear OS message comfortably below the Data Layer message-size limit.
-        val stride = (routePoints.size / 150).coerceAtLeast(1)
+        val stride = (routePoints.size / 180).coerceAtLeast(1)
         val sampled = routePoints.filterIndexed { index, _ -> index % stride == 0 }.toMutableList()
         if (routePoints.isNotEmpty() && sampled.last() != routePoints.last()) sampled.add(routePoints.last())
         val points = JsonArray()
-        sampled.forEach { point ->
+        sampled.forEach { (latitude, longitude) ->
             val pair = JsonArray()
-            pair.add(point.longitude)
-            pair.add(point.latitude)
+            pair.add(longitude)
+            pair.add(latitude)
             points.add(pair)
         }
         val payload = JsonObject().apply {
