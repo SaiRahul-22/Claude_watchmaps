@@ -24,6 +24,8 @@ import com.google.gson.JsonParser
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.maplibre.android.MapLibre
+import org.maplibre.android.RenderingEngine
+import org.maplibre.android.WellKnownTileServer
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -143,9 +145,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HttpRequestUtil.setOkHttpClient(OkHttpClient.Builder().addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", "MapsWear/1.3 (https://github.com/SaiRahul-22/Claude_watchmaps)").build())
+            chain.proceed(chain.request().newBuilder().header("User-Agent", "MapsWear/1.5 (https://github.com/SaiRahul-22/Claude_watchmaps)").build())
         }.build())
-        MapLibre.getInstance(this)
+        MapLibre.getInstance(this, null, WellKnownTileServer.MapLibre, RenderingEngine.Type.OPENGL)
         setContentView(R.layout.activity_main)
         root = findViewById(R.id.activityMain)
         searchBar = findViewById(R.id.searchBar)
@@ -277,7 +279,7 @@ class MainActivity : AppCompatActivity() {
                 val loc = currentLocation
                 val bias = if (loc != null) "&lat=${loc.latitude}&lon=${loc.longitude}" else ""
                 val url = "https://photon.komoot.io/api/?q=$encoded&limit=8&lang=en$bias"
-                val request = Request.Builder().url(url).header("User-Agent", "MapsWear/1.3 (https://github.com/SaiRahul-22/Claude_watchmaps)").build()
+                val request = Request.Builder().url(url).header("User-Agent", "MapsWear/1.5 (https://github.com/SaiRahul-22/Claude_watchmaps)").build()
                 val places = http.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IllegalStateException("Search service HTTP ${response.code}")
                     val features = JsonParser.parseString(response.body?.string() ?: "{}").asJsonObject.getAsJsonArray("features")
@@ -500,7 +502,7 @@ class MainActivity : AppCompatActivity() {
         val url = "https://router.project-osrm.org/route/v1/driving/${origin.longitude},${origin.latitude};${dest.longitude},${dest.latitude}?overview=full&geometries=geojson&steps=true"
         Thread {
             try {
-                val request = Request.Builder().url(url).header("User-Agent", "MapsWear/1.3").build()
+                val request = Request.Builder().url(url).header("User-Agent", "MapsWear/1.5").build()
                 http.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IllegalStateException("Routing service HTTP ${response.code}")
                     val json = JsonParser.parseString(response.body?.string() ?: "{}").asJsonObject
