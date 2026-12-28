@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private var lastRerouteAt = 0L
     private var searchTask: Runnable? = null
     private var searchSequence = 0
+    private var suppressSearch = false
     private var routeSequence = 0
     private var routeRequestInFlight = false
 
@@ -127,6 +128,8 @@ class MainActivity : AppCompatActivity() {
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (suppressSearch) return
+                searchSequence++
                 searchTask?.let { mainHandler.removeCallbacks(it) }
                 val query = s?.toString()?.trim().orEmpty()
                 if (query.length < 3) {
@@ -134,7 +137,8 @@ class MainActivity : AppCompatActivity() {
                     suggestions.visibility = View.GONE
                     return
                 }
-                val task = Runnable { fetchPlaceSuggestions(query, ++searchSequence) }
+                val sequence = searchSequence
+                val task = Runnable { fetchPlaceSuggestions(query, sequence) }
                 searchTask = task
                 // Photon is a community demo endpoint: debounce and limit requests to about one per second.
                 mainHandler.postDelayed(task, 1000L)
@@ -195,7 +199,9 @@ class MainActivity : AppCompatActivity() {
                 setPadding(18, 14, 18, 14)
                 isClickable = true
                 setOnClickListener {
+                    suppressSearch = true
                     searchInput.setText(place.name)
+                    suppressSearch = false
                     suggestions.visibility = View.GONE
                     selectDestination(place)
                 }
