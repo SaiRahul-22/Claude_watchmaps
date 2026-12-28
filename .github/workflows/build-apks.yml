@@ -2,7 +2,7 @@ name: Build MapsWear Phone and Watch APKs
 
 on:
   push:
-    branches: [main, recovery/watch-osmdroid-v1.7]
+    branches: [main, recovery/watch-osmdroid-v1.7, fix/navigation-sync-v1.8]
   workflow_dispatch:
 
 permissions:
