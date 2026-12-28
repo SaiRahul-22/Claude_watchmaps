@@ -86,6 +86,7 @@ class MainActivity : AppCompatActivity() {
         override fun onLocationResult(result: LocationResult) {
             val location = result.lastLocation ?: return
             acceptLocation(location)
+            if (destination != null && routePoints.isEmpty() && !routeRequestInFlight) computeRouteAndDisplay()
             if (isNavigating) mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
             if (isNavigating && destination != null && routePoints.isNotEmpty()) {
                 val currentPoint = GeoPoint(location.latitude, location.longitude)
