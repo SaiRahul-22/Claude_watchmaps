@@ -1,0 +1,58 @@
+name: Build Phone and Watch APKs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+
+      - name: Create temporary signing key
+        working-directory: scratch-2026-12-28-62172c
+        run: |
+          keytool -genkeypair -v \
+            -keystore signing.keystore \
+            -alias watchnmaps \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass password -keypass password \
+            -dname "CN=WatchNMaps, OU=Android, O=SaiRahul, L=Unknown, ST=Unknown, C=US"
+
+      - name: Build both APKs
+        working-directory: scratch-2026-12-28-62172c
+        run: |
+          gradle --no-daemon clean :phone:assembleDebug :watch:assembleDebug
+
+      - name: Upload phone APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Watch-n-Maps-Phone-APK
+          path: scratch-2026-12-28-62172c/phone/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload watch APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Watch-n-Maps-Watch-APK
+          path: scratch-2026-12-28-62172c/watch/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
