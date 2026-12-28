@@ -14,8 +14,8 @@ android {
         applicationId = "com.sairahul.watchnmaps"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -68,7 +68,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.0.1")
 
     // MapLibre vector maps with OpenFreeMap styles
-    implementation("org.maplibre.gl:android-sdk-opengl:11.8.0")
+    implementation("org.maplibre.gl:android-sdk-opengl:11.8.8")
 
     // Networking
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
