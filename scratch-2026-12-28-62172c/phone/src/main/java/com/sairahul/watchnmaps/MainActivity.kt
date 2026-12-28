@@ -15,8 +15,8 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationAvailability
-import com.squareup.okhttp.OkHttpClient
-import com.squareup.okhttp.Request
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -24,7 +24,7 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.Marker
 import timber.log.Timber
 
-const val PRIORITY_HIGH_ACCURACY = Location.PRIORITY_HIGH_ACCURACY
+const val PRIORITY_HIGH_ACCURACY = LocationRequest.PRIORITY_HIGH_ACCURACY
 const val UPDATE_INTERVAL_SECONDS = 5
 const val FASTEST_INTERVAL_SECONDS = 2
 const val LOCATION_PERMISSION_REQUEST_CODE = 1001
@@ -50,7 +50,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        Configuration.initialize(this, savedInstanceState)
+        Configuration.getInstance().load(this, getSharedPreferences("osmdroid", MODE_PRIVATE))
 
         supportActionBar?.title = "Watch n Maps"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -116,7 +116,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        mapView?.onDestroy()
+        mapView?.onDetach()
         stopLocationUpdates()
     }
 
