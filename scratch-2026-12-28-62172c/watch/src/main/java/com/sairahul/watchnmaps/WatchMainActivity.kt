@@ -212,7 +212,7 @@ class WatchMainActivity : AppCompatActivity() {
                         nextTurnText.text = json.get("destinationName")?.asString ?: "Navigation active"
                         updateMapOverlays()
                         updateNavigationMetrics()
-                        fitRoute()
+                        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(userPoint!!.latitude,userPoint!!.longitude),15.5))
                     }
                     "navigation_stop" -> {
                         navigating = false
