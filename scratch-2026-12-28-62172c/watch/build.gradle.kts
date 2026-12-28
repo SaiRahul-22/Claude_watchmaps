@@ -68,6 +68,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.code.gson:gson:2.10.1")
 
+    // Logging used by the watch activity and wearable data layer
+    implementation("com.jakewharton.timber:timber:5.0.1")
+
     // Timber for logging
     implementation("com.jakewharton.timber:timber:5.0.1")
 }
