@@ -24,6 +24,7 @@ import com.google.gson.JsonParser
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.maplibre.android.MapLibre
+import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -129,6 +130,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HttpRequestUtil.setOkHttpClient(OkHttpClient.Builder().addInterceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header("User-Agent", "MapsWear/1.3 (https://github.com/SaiRahul-22/Claude_watchmaps)").build())
+        }.build())
         MapLibre.getInstance(this)
         setContentView(R.layout.activity_main)
         root = findViewById(R.id.activityMain)
@@ -176,11 +180,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addMapLayers(style: Style) {
-        if (style.getSource(USER_SOURCE) == null) style.addSource(GeoJsonSource(USER_SOURCE, Feature.fromGeometry(Point.fromLngLat(78.9627, 20.5937))))
-        if (style.getSource(DEST_SOURCE) == null) style.addSource(GeoJsonSource(DEST_SOURCE, Feature.fromGeometry(Point.fromLngLat(78.9627, 20.5937))))
+        if (style.getSource(USER_SOURCE) == null) style.addSource(GeoJsonSource(USER_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
+        if (style.getSource(DEST_SOURCE) == null) style.addSource(GeoJsonSource(DEST_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
         if (style.getSource(ROUTE_SOURCE) == null) {
             val safeLine = LineString.fromLngLats(listOf(Point.fromLngLat(78.9627,20.5937), Point.fromLngLat(78.9628,20.5938)))
-            style.addSource(GeoJsonSource(ROUTE_SOURCE, Feature.fromGeometry(safeLine)))
+            style.addSource(GeoJsonSource(ROUTE_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
         }
         if (style.getLayer(ROUTE_LAYER) == null) {
             style.addLayer(LineLayer(ROUTE_LAYER, ROUTE_SOURCE).withProperties(
@@ -212,10 +216,14 @@ class MainActivity : AppCompatActivity() {
             style.getSourceAs<GeoJsonSource>(DEST_SOURCE)?.setGeoJson(
                 Feature.fromGeometry(Point.fromLngLat(point.longitude, point.latitude))
             )
+        } ?: run {
+            style.getSourceAs<GeoJsonSource>(DEST_SOURCE)?.setGeoJson("{\"type\":\"FeatureCollection\",\"features\":[]}")
         }
         if (routePoints.size >= 2) {
             val line = LineString.fromLngLats(routePoints.map { Point.fromLngLat(it.longitude, it.latitude) })
             style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(Feature.fromGeometry(line))
+        } else {
+            style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson("{\"type\":\"FeatureCollection\",\"features\":[]}")
         }
     }
 
