@@ -1,3 +1,5 @@
+val hasMapsWearSigning = listOf("MAPSWEAR_STORE_PASSWORD", "MAPSWEAR_KEY_ALIAS", "MAPSWEAR_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,23 +13,25 @@ android {
         applicationId = "com.sairahul.watchnmaps"
         minSdk = 25
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("../signing.keystore")
-            storePassword = System.getenv("MAPSWEAR_STORE_PASSWORD") ?: error("Missing MAPSWEAR_STORE_PASSWORD")
-            keyAlias = System.getenv("MAPSWEAR_KEY_ALIAS") ?: error("Missing MAPSWEAR_KEY_ALIAS")
-            keyPassword = System.getenv("MAPSWEAR_KEY_PASSWORD") ?: error("Missing MAPSWEAR_KEY_PASSWORD")
+        if (hasMapsWearSigning) {
+            create("release") {
+                storeFile = file("../signing.keystore")
+                storePassword = System.getenv("MAPSWEAR_STORE_PASSWORD")
+                keyAlias = System.getenv("MAPSWEAR_KEY_ALIAS")
+                keyPassword = System.getenv("MAPSWEAR_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            if (hasMapsWearSigning) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
