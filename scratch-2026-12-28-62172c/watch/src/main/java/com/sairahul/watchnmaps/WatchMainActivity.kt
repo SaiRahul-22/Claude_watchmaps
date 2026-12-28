@@ -67,6 +67,7 @@ class WatchMainActivity : AppCompatActivity() {
     private var navigationDurationSeconds = 0.0
     private var navigating = false
     private var hasPhoneData = false
+    private var lastPhoneHeartbeatAt = 0L
     private var messageListener: MessageClient.OnMessageReceivedListener? = null
     private val handler = Handler(Looper.getMainLooper())
     private val connectionPoll = object : Runnable {
@@ -171,7 +172,16 @@ class WatchMainActivity : AppCompatActivity() {
             val type = json.get("type")?.asString ?: return
             runOnUiThread {
                 when (type) {
-                    "connection_status" -> setConnectionDot(json.get("connected")?.asBoolean ?: false)
+                    "connection_status" -> {
+                        val connected = json.get("connected")?.asBoolean ?: false
+                        lastPhoneHeartbeatAt = if (connected) System.currentTimeMillis() else 0L
+                        setConnectionDot(connected)
+                    }
+                    "phone_heartbeat" -> {
+                        lastPhoneHeartbeatAt = System.currentTimeMillis()
+                        hasPhoneData = true
+                        setConnectionDot(true)
+                    }
                     "map_theme" -> {
                         val requestedDark = json.get("dark")?.asBoolean ?: false
                         if (requestedDark != isDarkMode) { isDarkMode = requestedDark; loadMapStyle() }
@@ -179,6 +189,7 @@ class WatchMainActivity : AppCompatActivity() {
                     "location_update" -> {
                         userPoint = GeoPoint(json.get("lat").asDouble,json.get("lon").asDouble)
                         hasPhoneData = true
+                        lastPhoneHeartbeatAt = System.currentTimeMillis()
                         setConnectionDot(true)
                         updateMapOverlays()
                         if (navigating) {
@@ -196,6 +207,7 @@ class WatchMainActivity : AppCompatActivity() {
                         userPoint = GeoPoint(json.get("lat").asDouble,json.get("lon").asDouble)
                         navigating = true
                         hasPhoneData = true
+                        lastPhoneHeartbeatAt = System.currentTimeMillis()
                         setConnectionDot(true)
                         nextTurnText.text = json.get("destinationName")?.asString ?: "Navigation active"
                         updateMapOverlays()
@@ -269,7 +281,9 @@ class WatchMainActivity : AppCompatActivity() {
     private fun refreshPhoneConnectionState() {
         Wearable.getNodeClient(this).connectedNodes
             .addOnSuccessListener { nodes ->
-                val connected = nodes.isNotEmpty()
+                val nodeConnected = nodes.isNotEmpty()
+                val appAlive = System.currentTimeMillis() - lastPhoneHeartbeatAt < 10000L
+                val connected = nodeConnected && appAlive
                 setConnectionDot(connected)
                 if (!connected) hasPhoneData = false
             }
