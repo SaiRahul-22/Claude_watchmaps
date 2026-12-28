@@ -552,9 +552,10 @@ class MainActivity : AppCompatActivity() {
         val foreground = if (isDarkMode) 0xFFE8EAED.toInt() else 0xFF202124.toInt()
         val secondary = if (isDarkMode) 0xFFBDC1C6.toInt() else 0xFF5F6368.toInt()
         root.setBackgroundColor(background)
-        searchBar.setBackgroundColor(background)
-        routePanel.setBackgroundColor(background)
-        suggestions.setBackgroundColor(background)
+        searchBar.backgroundTintList = android.content.res.ColorStateList.valueOf(background)
+        routePanel.backgroundTintList = android.content.res.ColorStateList.valueOf(background)
+        suggestions.backgroundTintList = android.content.res.ColorStateList.valueOf(background)
+        findViewById<Button>(R.id.btnMyLocation).backgroundTintList = android.content.res.ColorStateList.valueOf(background)
         searchInput.setTextColor(foreground)
         searchInput.setHintTextColor(secondary)
         routeInfo.setTextColor(foreground)
@@ -566,7 +567,6 @@ class MainActivity : AppCompatActivity() {
         darkButton.backgroundTintList = android.content.res.ColorStateList.valueOf(background)
         findViewById<Button>(R.id.btnConnectWatch).backgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkMode) 0xFF3C4043.toInt() else 0xFFE8EAED.toInt())
         findViewById<Button>(R.id.btnConnectWatch).setTextColor(foreground)
-        suggestions.setBackgroundColor(background)
     }
 
     private fun formatDistance(meters: Double): String =
