@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
         mapView = findViewById(R.id.mapView)
         mapView.setMultiTouchControls(true)
         mapView.setBuiltInZoomControls(true)
+        mapView.controller.setZoom(16.0)
         statusText = findViewById(R.id.connectionStatus)
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         watchDataLayer = AndroidWearableDataLayer(this)
