@@ -17,6 +17,7 @@ import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationAvailability
 import com.google.android.gms.wearable.Wearable
+import com.google.android.gms.wearable.MessageClient
 import org.osmdroid.api.IMapController
 import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
@@ -43,12 +44,13 @@ class WatchMainActivity : AppCompatActivity() {
     private var wakeLock: android.os.PowerManager.WakeLock? = null
 
     private lateinit var wearableDataLayer: AndroidWearableDataLayer
+    private var messageListener: MessageClient.OnMessageReceivedListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        Configuration.initialize(this, savedInstanceState)
+        Configuration.getInstance().load(this, getSharedPreferences("osmdroid", MODE_PRIVATE))
 
         powerManager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
 
@@ -83,12 +85,12 @@ class WatchMainActivity : AppCompatActivity() {
 
     private fun wearablesSetupListeners() {
         wearableDataLayer = AndroidWearableDataLayer(this)
-        Wearable.getMessageClient(this).setMessageListener(
-            object : com.google.android.gms.wearable.MessageClient.OnMessageReceivedListener {
-                override fun onMessageReceived(message: com.google.android.gms.wearable.MessageEvent) {
-                    handlePhoneMessage(message.path, message.data)
-                }
-            })
+        messageListener = object : MessageClient.OnMessageReceivedListener {
+            override fun onMessageReceived(message: com.google.android.gms.wearable.MessageEvent) {
+                handlePhoneMessage(message.path, message.data)
+            }
+        }
+        Wearable.getMessageClient(this).addListener(messageListener!!)
     }
 
     override fun onResume() {
@@ -107,8 +109,9 @@ class WatchMainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        mapView?.onDestroy()
+        mapView?.onDetach()
         stopLocationUpdates()
+        messageListener?.let { Wearable.getMessageClient(this).removeListener(it) }
     }
 
     private fun startLocationUpdates() {
