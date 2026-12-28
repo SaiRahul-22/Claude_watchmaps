@@ -3,125 +3,101 @@
     android:id="@+id/activityMain"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground">
+    android:background="#101820">
 
-    <!-- OSMDroid MapView for watch -->
-    <org.osmdroid.views.MapView
+    <org.maplibre.android.maps.MapView
         android:id="@+id/mapView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clickable="true"
-        android:enabled="true" />
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/connectionOverlay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentEnd="true"
+        android:layout_margin="7dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="#CC111820"
+        android:paddingStart="7dp"
+        android:paddingEnd="7dp"
+        android:paddingTop="5dp"
+        android:paddingBottom="5dp">
+
+        <View
+            android:id="@+id/connectionDot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:background="@drawable/connection_dot" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/mapAttribution"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_alignParentTop="true"
-        android:layout_alignParentEnd="true"
-        android:layout_margin="4dp"
-        android:background="#CCFFFFFF"
+        android:layout_alignParentStart="true"
+        android:layout_margin="5dp"
+        android:background="#AAFFFFFF"
         android:padding="2dp"
-        android:text="© OpenStreetMap · HOT style by HOT/OSM France"
-        android:textColor="#555555"
+        android:text="© OSM"
+        android:textColor="#444444"
         android:textSize="7sp" />
 
-    <!-- Connection status overlay -->
-    <LinearLayout
-        android:id="@+id/connectionOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentTop="true"
-        android:orientation="horizontal"
-        android:background="#AA000000"
-        android:padding="4dp"
-        android:visibility="gone">
-
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@android:drawable/presence_offline" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Phone not connected"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp" />
-    </LinearLayout>
-
-    <!-- Controls overlay - visible when screen is on -->
-    <LinearLayout
-        android:id="@+id/controlsOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:background="#88000000"
-        android:padding="8dp"
-        android:visibility="gone">
-
-        <Button
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Re-center"
-            android:textColor="#FFFFFF"
-            android:background="?attr/colorPrimary"
-            android:onClick="onReCenter" />
-
-        <Button
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Zoom In"
-            android:textColor="#FFFFFF"
-            android:layout_marginTop="8dp" />
-
-        <Button
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Zoom Out"
-            android:textColor="#FFFFFF"
-            android:layout_marginTop="4dp" />
-    </LinearLayout>
-
-    <!-- Navigation info at bottom -->
     <LinearLayout
         android:id="@+id/distanceTimeBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
-        android:orientation="horizontal"
-        android:background="?attr/colorSurface"
-        android:padding="4dp">
+        android:orientation="vertical"
+        android:background="#EE101820"
+        android:paddingStart="9dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="9dp"
+        android:paddingBottom="7dp">
 
         <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:id="@+id/distanceText"
-            android:text="Distance: -- km"
-            android:textColor="#FFFFFF"
-            android:textSize="10sp" />
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="-- km remaining"
+            android:textColor="#FFFFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:gravity="center" />
 
         <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:id="@+id/timeText"
-            android:text="Time: -- min"
-            android:textColor="#FFFFFF"
-            android:textSize="10sp" />
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="-- min · ETA --"
+            android:textColor="#FFB8C7D9"
+            android:textSize="11sp"
+            android:gravity="center" />
+
+        <TextView
+            android:id="@+id/nextTurnText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Waiting for phone"
+            android:textColor="#FFFFFFFF"
+            android:textSize="10sp"
+            android:gravity="center"
+            android:paddingTop="3dp" />
     </LinearLayout>
 
-    <!-- Next turn info -->
-    <TextView
-        android:id="@+id/nextTurnText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+    <Button
+        android:id="@+id/btnRecenter"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
         android:layout_above="@id/distanceTimeBar"
-        android:background="?attr/colorSurface"
-        android:padding="4dp"
-        android:text="No route"
-        android:textColor="#FFFFFF"
-        android:textSize="10sp"
-        android:gravity="center" />
+        android:layout_alignParentEnd="true"
+        android:layout_margin="8dp"
+        android:minWidth="0dp"
+        android:text="◎"
+        android:textSize="19sp"
+        android:textColor="#1A73E8"
+        android:backgroundTint="#FFFFFFFF"
+        android:onClick="onReCenter" />
 </RelativeLayout>
