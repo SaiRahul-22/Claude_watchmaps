@@ -12,6 +12,7 @@ import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 import com.google.gson.JsonParser
 import org.maplibre.android.MapLibre
+import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -78,6 +79,9 @@ class WatchMainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HttpRequestUtil.setOkHttpClient(OkHttpClient.Builder().addInterceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header("User-Agent", "MapsWear/1.3 (https://github.com/SaiRahul-22/Claude_watchmaps)").build())
+        }.build())
         MapLibre.getInstance(this)
         setContentView(R.layout.activity_main)
         mapView = findViewById(R.id.mapView)
@@ -113,11 +117,11 @@ class WatchMainActivity : AppCompatActivity() {
     }
 
     private fun addMapLayers(style: Style) {
-        if (style.getSource(WATCH_USER_SOURCE) == null) style.addSource(GeoJsonSource(WATCH_USER_SOURCE, Feature.fromGeometry(Point.fromLngLat(78.9627,20.5937))))
-        if (style.getSource(WATCH_DEST_SOURCE) == null) style.addSource(GeoJsonSource(WATCH_DEST_SOURCE, Feature.fromGeometry(Point.fromLngLat(78.9627,20.5937))))
+        if (style.getSource(WATCH_USER_SOURCE) == null) style.addSource(GeoJsonSource(WATCH_USER_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
+        if (style.getSource(WATCH_DEST_SOURCE) == null) style.addSource(GeoJsonSource(WATCH_DEST_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
         if (style.getSource(WATCH_ROUTE_SOURCE) == null) {
             val line = LineString.fromLngLats(listOf(Point.fromLngLat(78.9627,20.5937),Point.fromLngLat(78.9628,20.5938)))
-            style.addSource(GeoJsonSource(WATCH_ROUTE_SOURCE,Feature.fromGeometry(line)))
+            style.addSource(GeoJsonSource(WATCH_ROUTE_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
         }
         if (style.getLayer(WATCH_ROUTE_LAYER) == null) style.addLayer(
             LineLayer(WATCH_ROUTE_LAYER,WATCH_ROUTE_SOURCE).withProperties(
@@ -148,10 +152,14 @@ class WatchMainActivity : AppCompatActivity() {
             style.getSourceAs<GeoJsonSource>(WATCH_DEST_SOURCE)?.setGeoJson(
                 Feature.fromGeometry(Point.fromLngLat(point.longitude,point.latitude))
             )
+        } ?: run {
+            style.getSourceAs<GeoJsonSource>(WATCH_DEST_SOURCE)?.setGeoJson("{\"type\":\"FeatureCollection\",\"features\":[]}")
         }
         if (routePoints.size >= 2) {
             val line = LineString.fromLngLats(routePoints.map { Point.fromLngLat(it.longitude,it.latitude) })
             style.getSourceAs<GeoJsonSource>(WATCH_ROUTE_SOURCE)?.setGeoJson(Feature.fromGeometry(line))
+        } else {
+            style.getSourceAs<GeoJsonSource>(WATCH_ROUTE_SOURCE)?.setGeoJson("{\"type\":\"FeatureCollection\",\"features\":[]}")
         }
     }
 
