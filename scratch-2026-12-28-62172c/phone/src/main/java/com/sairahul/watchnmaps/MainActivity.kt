@@ -96,6 +96,12 @@ class MainActivity : AppCompatActivity() {
     private var isDarkMode = false
     private var mapReady = false
     private var firstGpsFix = true
+    private val phoneHeartbeat = object : Runnable {
+        override fun run() {
+            if (watchConnected) watchDataLayer.sendJson("""{"type":"phone_heartbeat"}""")
+            mainHandler.postDelayed(this, 3000L)
+        }
+    }
 
     private val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2500L)
         .setMinUpdateIntervalMillis(1200L)
@@ -582,9 +588,11 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         mapView.onResume()
+        mainHandler.removeCallbacks(phoneHeartbeat)
+        mainHandler.post(phoneHeartbeat)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startLocationUpdates()
     }
-    override fun onPause() { super.onPause(); mapView.onPause(); fusedLocationClient.removeLocationUpdates(locationCallback) }
+    override fun onPause() { mainHandler.removeCallbacks(phoneHeartbeat); super.onPause(); mapView.onPause(); fusedLocationClient.removeLocationUpdates(locationCallback) }
     override fun onStop() { super.onStop(); mapView.onStop() }
     override fun onLowMemory() { super.onLowMemory(); mapView.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView.onSaveInstanceState(outState) }
