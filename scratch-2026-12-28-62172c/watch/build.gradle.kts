@@ -1,9 +1,10 @@
-val hasMapsWearSigning = listOf("MAPSWEAR_STORE_PASSWORD", "MAPSWEAR_KEY_ALIAS", "MAPSWEAR_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val hasMapsWearSigning = listOf("MAPSWEAR_STORE_PASSWORD", "MAPSWEAR_KEY_ALIAS", "MAPSWEAR_KEY_PASSWORD").all { !System.getenv(it).isNullOrBlank() }
+
 
 android {
     namespace = "com.sairahul.watchnmaps"
