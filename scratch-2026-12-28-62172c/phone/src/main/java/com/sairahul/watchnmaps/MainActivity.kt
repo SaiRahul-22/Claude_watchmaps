@@ -2,6 +2,7 @@ package com.sairahul.watchnmaps
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import android.location.Location
 import android.os.Bundle
 import android.os.Handler
@@ -9,6 +10,8 @@ import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,19 +23,44 @@ import com.google.android.gms.location.*
 import com.google.gson.JsonParser
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.XYTileSource
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.lineCap
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 import timber.log.Timber
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+private const val MAP_STYLE_BRIGHT = "https://tiles.openfreemap.org/styles/bright"
+private const val MAP_STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+private const val ROUTE_SOURCE = "mapswear-route"
+private const val USER_SOURCE = "mapswear-user"
+private const val DEST_SOURCE = "mapswear-destination"
+private const val ROUTE_LAYER = "mapswear-route-line"
+private const val USER_LAYER = "mapswear-user-dot"
+private const val DEST_LAYER = "mapswear-destination-dot"
 
 class MainActivity : AppCompatActivity() {
     private lateinit var mapView: MapView
@@ -42,14 +70,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var routeInfo: TextView
     private lateinit var searchInput: EditText
     private lateinit var suggestions: LinearLayout
+    private lateinit var root: View
+    private lateinit var searchBar: View
+    private lateinit var routePanel: View
+    private lateinit var darkButton: Button
+    private var map: MapLibreMap? = null
+    private var mapStyle: Style? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     private var currentLocation: Location? = null
     private var destination: GeoPoint? = null
     private var destinationName = ""
-    private var destinationMarker: Marker? = null
-    private var userMarker: Marker? = null
-    private var routePolyline: Polyline? = null
     private var routePoints: List<GeoPoint> = emptyList()
     private var routeDistanceMeters = 0.0
     private var routeDurationSeconds = 0.0
@@ -61,32 +92,33 @@ class MainActivity : AppCompatActivity() {
     private var suppressSearch = false
     private var routeSequence = 0
     private var routeRequestInFlight = false
+    private var isDarkMode = false
+    private var mapReady = false
 
-    private val locationRequest = LocationRequest.create().apply {
-        priority = LocationRequest.PRIORITY_HIGH_ACCURACY
-        interval = 3000
-        fastestInterval = 1500
-    }
+    private val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2500L)
+        .setMinUpdateIntervalMillis(1200L)
+        .build()
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             val location = result.lastLocation ?: return
             currentLocation = location
-            updateUserMarker(location, firstFix = userMarker == null)
+            updateMapOverlays()
             if (destination != null && routePoints.isEmpty() && !routeRequestInFlight) computeRouteAndDisplay()
             if (watchConnected) watchDataLayer.sendLocation(location)
             if (isNavigating && destination != null && routePoints.isNotEmpty()) {
                 val currentPoint = GeoPoint(location.latitude, location.longitude)
-                if (distanceMeters(currentPoint, destination!!) < 35) {
+                if (distanceMeters(currentPoint, destination!!) < 35.0) {
                     isNavigating = false
                     setNavigationButtons(false)
                     if (watchConnected) watchDataLayer.sendJson("""{"type":"navigation_stop"}""")
                     routeInfo.text = "Arrived at $destinationName"
                     Toast.makeText(this@MainActivity, "You have arrived", Toast.LENGTH_LONG).show()
                 } else {
+                    updateNavigationProgress()
                     val nearest = routePoints.minOfOrNull { distanceMeters(currentPoint, it) } ?: 0.0
                     val now = System.currentTimeMillis()
-                    if (nearest > 70.0 && now - lastRerouteAt > 15000L) {
+                    if (nearest > 70.0 && now - lastRerouteAt > 15000L && !routeRequestInFlight) {
                         lastRerouteAt = now
                         computeRouteAndDisplay()
                     }
@@ -97,31 +129,94 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MapLibre.getInstance(this)
         setContentView(R.layout.activity_main)
-        Configuration.getInstance().load(this, getSharedPreferences("osmdroid", MODE_PRIVATE))
-        Configuration.getInstance().userAgentValue = "MapsWear/1.2 (free personal navigation app; https://github.com/SaiRahul-22/Claude_watchmaps)"
+        root = findViewById(R.id.activityMain)
+        searchBar = findViewById(R.id.searchBar)
+        routePanel = findViewById(R.id.routePanel)
         mapView = findViewById(R.id.mapView)
-        mapView.setTileSource(XYTileSource("MapsWear-HOT", 1, 20, 256, ".png", arrayOf("https://a.tile.openstreetmap.fr/hot/", "https://b.tile.openstreetmap.fr/hot/", "https://c.tile.openstreetmap.fr/hot/")))
-        mapView.setMultiTouchControls(true)
-        mapView.setBuiltInZoomControls(false)
-        mapView.setMinZoomLevel(3.0)
-        mapView.setMaxZoomLevel(20.0)
-        mapView.controller.setZoom(5.5)
-        mapView.controller.setCenter(GeoPoint(20.5937, 78.9629))
+        mapView.onCreate(savedInstanceState)
+        mapView.getMapAsync { mapInstance ->
+            map = mapInstance
+            mapInstance.uiSettings.isCompassEnabled = true
+            mapInstance.uiSettings.isRotateGesturesEnabled = true
+            mapInstance.uiSettings.isTiltGesturesEnabled = true
+            mapInstance.cameraPosition = CameraPosition.Builder()
+                .target(LatLng(20.5937, 78.9629)).zoom(5.5).build()
+            loadMapStyle()
+        }
 
         statusText = findViewById(R.id.connectionStatus)
         routeInfo = findViewById(R.id.routeInfo)
         searchInput = findViewById(R.id.searchInput)
         suggestions = findViewById(R.id.suggestionsContainer)
+        darkButton = findViewById(R.id.btnDarkMode)
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         watchDataLayer = AndroidWearableDataLayer(this)
+        isDarkMode = getSharedPreferences("mapswear", MODE_PRIVATE).getBoolean("dark_mode", false)
+        applyTheme()
 
         findViewById<View>(R.id.btnConnectWatch).setOnClickListener { connectToWatch() }
         findViewById<View>(R.id.btnStartNav).setOnClickListener { startNavigation() }
         findViewById<View>(R.id.btnStopNav).setOnClickListener { stopNavigation() }
         findViewById<View>(R.id.btnMyLocation).setOnClickListener { recenterOnMe() }
+        darkButton.setOnClickListener { toggleDarkMode() }
         setupPlaceSearch()
         requestLocationPermission()
+    }
+
+    private fun loadMapStyle() {
+        val styleUrl = if (isDarkMode) MAP_STYLE_DARK else MAP_STYLE_BRIGHT
+        map?.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
+            mapStyle = style
+            mapReady = true
+            addMapLayers(style)
+            updateMapOverlays()
+        }
+    }
+
+    private fun addMapLayers(style: Style) {
+        if (style.getSource(USER_SOURCE) == null) style.addSource(GeoJsonSource(USER_SOURCE, Feature.fromGeometry(Point.fromLngLat(78.9627, 20.5937))))
+        if (style.getSource(DEST_SOURCE) == null) style.addSource(GeoJsonSource(DEST_SOURCE, Feature.fromGeometry(Point.fromLngLat(78.9627, 20.5937))))
+        if (style.getSource(ROUTE_SOURCE) == null) {
+            val safeLine = LineString.fromLngLats(listOf(Point.fromLngLat(78.9627,20.5937), Point.fromLngLat(78.9628,20.5938)))
+            style.addSource(GeoJsonSource(ROUTE_SOURCE, Feature.fromGeometry(safeLine)))
+        }
+        if (style.getLayer(ROUTE_LAYER) == null) {
+            style.addLayer(LineLayer(ROUTE_LAYER, ROUTE_SOURCE).withProperties(
+                lineColor("#1A73E8"), lineWidth(5.5f),
+                lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)
+            ))
+        }
+        if (style.getLayer(USER_LAYER) == null) {
+            style.addLayer(CircleLayer(USER_LAYER, USER_SOURCE).withProperties(
+                circleRadius(7f), circleColor("#4285F4"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2.5f)
+            ))
+        }
+        if (style.getLayer(DEST_LAYER) == null) {
+            style.addLayer(CircleLayer(DEST_LAYER, DEST_SOURCE).withProperties(
+                circleRadius(8f), circleColor("#EA4335"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2.5f)
+            ))
+        }
+    }
+
+    private fun updateMapOverlays() {
+        if (!mapReady) return
+        val style = mapStyle ?: return
+        currentLocation?.let { location ->
+            style.getSourceAs<GeoJsonSource>(USER_SOURCE)?.setGeoJson(
+                Feature.fromGeometry(Point.fromLngLat(location.longitude, location.latitude))
+            )
+        }
+        destination?.let { point ->
+            style.getSourceAs<GeoJsonSource>(DEST_SOURCE)?.setGeoJson(
+                Feature.fromGeometry(Point.fromLngLat(point.longitude, point.latitude))
+            )
+        }
+        if (routePoints.size >= 2) {
+            val line = LineString.fromLngLats(routePoints.map { Point.fromLngLat(it.longitude, it.latitude) })
+            style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE)?.setGeoJson(Feature.fromGeometry(line))
+        }
     }
 
     private fun setupPlaceSearch() {
@@ -132,7 +227,7 @@ class MainActivity : AppCompatActivity() {
                 searchSequence++
                 searchTask?.let { mainHandler.removeCallbacks(it) }
                 val query = s?.toString()?.trim().orEmpty()
-                if (query.length < 3) {
+                if (query.length < 2) {
                     suggestions.removeAllViews()
                     suggestions.visibility = View.GONE
                     return
@@ -140,11 +235,17 @@ class MainActivity : AppCompatActivity() {
                 val sequence = searchSequence
                 val task = Runnable { fetchPlaceSuggestions(query, sequence) }
                 searchTask = task
-                // Photon is a community demo endpoint: debounce and limit requests to about one per second.
-                mainHandler.postDelayed(task, 1000L)
+                mainHandler.postDelayed(task, 550L)
             }
             override fun afterTextChanged(s: Editable?) {}
         })
+        searchInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                val first = suggestions.getChildAt(0)
+                if (first != null) first.performClick() else fetchPlaceSuggestions(searchInput.text.toString(), searchSequence)
+                true
+            } else false
+        }
     }
 
     private fun fetchPlaceSuggestions(query: String, sequence: Int) {
@@ -153,36 +254,50 @@ class MainActivity : AppCompatActivity() {
                 val encoded = URLEncoder.encode(query, "UTF-8")
                 val loc = currentLocation
                 val bias = if (loc != null) "&lat=${loc.latitude}&lon=${loc.longitude}" else ""
-                val url = "https://photon.komoot.io/api/?q=$encoded&limit=6$bias"
-                val request = Request.Builder().url(url).header("User-Agent", "MapsWear/1.2 (personal navigation app)").build()
-                http.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IllegalStateException("Place search returned HTTP ${response.code}")
+                val url = "https://photon.komoot.io/api/?q=$encoded&limit=8&lang=en$bias"
+                val request = Request.Builder().url(url).header("User-Agent", "MapsWear/1.3 (https://github.com/SaiRahul-22/Claude_watchmaps)").build()
+                val places = http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IllegalStateException("Search service HTTP ${response.code}")
                     val features = JsonParser.parseString(response.body?.string() ?: "{}").asJsonObject.getAsJsonArray("features")
-                    val results = (0 until features.size()).mapNotNull { i ->
+                    (0 until features.size()).mapNotNull { i ->
                         val feature = features[i].asJsonObject
                         val coords = feature.getAsJsonObject("geometry").getAsJsonArray("coordinates")
                         val props = feature.getAsJsonObject("properties")
-                        val name = listOf("name", "street", "housenumber", "city", "state", "country")
-                            .mapNotNull { key -> props.get(key)?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() } }
+                        fun prop(key: String) = props.get(key)?.takeIf { !it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }
+                        val title = prop("name") ?: prop("street") ?: prop("city") ?: prop("locality")
+                        val subtitle = listOfNotNull(prop("housenumber"), prop("street"), prop("district"), prop("city"), prop("state"), prop("country"))
                             .distinct().joinToString(", ")
-                        if (name.isBlank() || coords.size() < 2) null
-                        else PlaceResult(name, coords[1].asDouble, coords[0].asDouble)
-                    }
-                    runOnUiThread {
-                        if (sequence == searchSequence) showSuggestions(results)
+                        if (title.isNullOrBlank() || coords.size() < 2) null
+                        else PlaceResult(title, subtitle, coords[1].asDouble, coords[0].asDouble)
                     }
                 }
+                val finalPlaces = if (places.isNotEmpty()) places else geocoderFallback(query)
+                runOnUiThread { if (sequence == searchSequence) showSuggestions(finalPlaces) }
             } catch (error: Exception) {
-                Timber.e(error, "Place suggestions failed")
+                Timber.e(error, "Photon search failed")
+                val fallback = runCatching { geocoderFallback(query) }.getOrDefault(emptyList())
                 runOnUiThread {
                     if (sequence == searchSequence) {
-                        suggestions.removeAllViews()
-                        suggestions.visibility = View.GONE
-                        statusText.text = "Search unavailable. Check internet and try again."
+                        showSuggestions(fallback)
+                        if (fallback.isEmpty()) statusText.text = "Search unavailable. Check internet and try again."
                     }
                 }
             }
         }.start()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun geocoderFallback(query: String): List<PlaceResult> {
+        if (!Geocoder.isPresent()) return emptyList()
+        val addresses = Geocoder(this, Locale.getDefault()).getFromLocationName(query, 6).orEmpty()
+        return addresses.mapNotNull { address ->
+            if (!address.hasLatitude() || !address.hasLongitude()) null
+            else PlaceResult(
+                address.featureName ?: address.getAddressLine(0) ?: query,
+                address.getAddressLine(0) ?: "",
+                address.latitude, address.longitude
+            )
+        }
     }
 
     private fun showSuggestions(results: List<PlaceResult>) {
@@ -193,10 +308,10 @@ class MainActivity : AppCompatActivity() {
         }
         results.forEach { place ->
             val row = TextView(this).apply {
-                text = "⌖   ${place.name}"
+                text = if (place.subtitle.isBlank()) "⌖  ${place.name}" else "⌖  ${place.name}\n   ${place.subtitle}"
                 textSize = 14f
-                setTextColor(android.graphics.Color.rgb(32, 33, 36))
-                setPadding(18, 14, 18, 14)
+                setTextColor(if (isDarkMode) 0xFFE8EAED.toInt() else 0xFF202124.toInt())
+                setPadding(18, 13, 18, 13)
                 isClickable = true
                 setOnClickListener {
                     suppressSearch = true
@@ -207,13 +322,14 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             suggestions.addView(row)
-            val line = View(this).apply { setBackgroundColor(0xFFE8EAED.toInt()) }
+            val line = View(this).apply { setBackgroundColor(if (isDarkMode) 0xFF3C4043.toInt() else 0xFFE8EAED.toInt()) }
             suggestions.addView(line, LinearLayout.LayoutParams(-1, 1))
         }
         suggestions.visibility = View.VISIBLE
     }
 
-    private data class PlaceResult(val name: String, val lat: Double, val lon: Double)
+    private data class PlaceResult(val name: String, val subtitle: String, val lat: Double, val lon: Double)
+    private data class GeoPoint(val latitude: Double, val longitude: Double)
 
     private fun requestLocationPermission() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -224,7 +340,7 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 1001 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startLocationUpdates()
-        else if (requestCode == 1001) Toast.makeText(this, "Allow location permission to use navigation", Toast.LENGTH_LONG).show()
+        else if (requestCode == 1001) Toast.makeText(this, "Allow precise location to use navigation", Toast.LENGTH_LONG).show()
     }
 
     private fun startLocationUpdates() {
@@ -233,34 +349,20 @@ class MainActivity : AppCompatActivity() {
         fusedLocationClient.lastLocation.addOnSuccessListener { location ->
             location?.let {
                 currentLocation = it
-                updateUserMarker(it, firstFix = userMarker == null)
+                updateMapOverlays()
+                if (map != null && destination == null) map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.latitude, it.longitude), 16.5))
             }
         }
-    }
-
-    private fun updateUserMarker(location: Location, firstFix: Boolean = false) {
-        val point = GeoPoint(location.latitude, location.longitude)
-        if (userMarker == null) {
-            userMarker = Marker(mapView).apply {
-                title = "Your location"
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            }
-            mapView.overlays.add(userMarker)
-        }
-        userMarker?.position = point
-        if (firstFix && destination == null) mapView.controller.animateTo(point)
-        mapView.invalidate()
     }
 
     private fun recenterOnMe() {
         val location = currentLocation
         if (location == null) {
-            Toast.makeText(this, "Waiting for your GPS location…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Waiting for GPS location…", Toast.LENGTH_SHORT).show()
             startLocationUpdates()
             return
         }
-        mapView.controller.animateTo(GeoPoint(location.latitude, location.longitude))
-        mapView.controller.setZoom(17.0)
+        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.latitude, location.longitude), 17.0))
     }
 
     private fun connectToWatch(onConnected: (() -> Unit)? = null) {
@@ -271,6 +373,7 @@ class MainActivity : AppCompatActivity() {
                 statusText.text = message
                 if (!connected) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 else {
+                    watchDataLayer.sendJson("""{"type":"map_theme","dark":$isDarkMode}""")
                     currentLocation?.let { watchDataLayer.sendLocation(it) }
                     if (isNavigating && routePoints.isNotEmpty()) syncNavigationToWatch()
                     onConnected?.invoke()
@@ -281,24 +384,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectDestination(place: PlaceResult) {
         destination = GeoPoint(place.lat, place.lon)
-        destinationName = place.name
-        destinationMarker?.let { mapView.overlays.remove(it) }
-        destinationMarker = Marker(mapView).apply {
-            position = destination!!
-            title = place.name
-            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-        }
-        mapView.overlays.add(destinationMarker)
-        mapView.controller.animateTo(destination)
-        mapView.invalidate()
+        destinationName = listOf(place.name, place.subtitle).filter { it.isNotBlank() }.distinct().joinToString(", ")
         routePoints = emptyList()
+        routeRequestInFlight = false
+        routeSequence++
+        updateMapOverlays()
+        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(place.lat, place.lon), 15.5))
+        routeInfo.text = "Finding route from your location…"
         if (currentLocation != null) computeRouteAndDisplay()
         else routeInfo.text = "Getting your location to calculate a route…"
     }
 
     private fun startNavigation() {
         if (destination == null) {
-            Toast.makeText(this, "Search and choose a destination first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Search and select a destination first", Toast.LENGTH_SHORT).show()
             return
         }
         if (currentLocation == null) {
@@ -306,21 +405,25 @@ class MainActivity : AppCompatActivity() {
             startLocationUpdates()
             return
         }
-        if (routePoints.isEmpty()) {
+        if (routePoints.isEmpty() || routeRequestInFlight) {
             routeInfo.text = "Calculating route…"
             computeRouteAndDisplay { beginNavigation() }
         } else beginNavigation()
     }
 
     private fun beginNavigation() {
+        if (routePoints.size < 2) {
+            routeInfo.text = "No route available for this destination"
+            return
+        }
         isNavigating = true
         setNavigationButtons(true)
-        syncNavigationToWatch()
-        val eta = System.currentTimeMillis() + routeDurationSeconds.toLong() * 1000L
-        val etaText = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(eta))
-        routeInfo.text = "${formatDistance(routeDistanceMeters)}  •  ${formatDuration(routeDurationSeconds)}  •  Arrive $etaText"
-        mapView.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 90)
-        if (!watchConnected) connectToWatch()
+        updateNavigationProgress()
+        if (watchConnected) syncNavigationToWatch() else connectToWatch()
+        val bounds = LatLngBounds.Builder().apply {
+            routePoints.forEach { include(LatLng(it.latitude, it.longitude)) }
+        }.build()
+        map?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 88))
     }
 
     private fun syncNavigationToWatch() {
@@ -334,12 +437,29 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun updateNavigationProgress() {
+        val location = currentLocation ?: return
+        if (routePoints.isEmpty()) return
+        val current = GeoPoint(location.latitude, location.longitude)
+        var nearestIndex = 0
+        var nearestDistance = Double.MAX_VALUE
+        routePoints.forEachIndexed { index, point ->
+            val distance = distanceMeters(current, point)
+            if (distance < nearestDistance) { nearestDistance = distance; nearestIndex = index }
+        }
+        var remaining = nearestDistance
+        for (i in nearestIndex until routePoints.lastIndex) remaining += distanceMeters(routePoints[i], routePoints[i + 1])
+        val ratio = if (routeDistanceMeters > 0) (remaining / routeDistanceMeters).coerceIn(0.0, 1.0) else 1.0
+        val seconds = routeDurationSeconds * ratio
+        val eta = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(System.currentTimeMillis() + seconds.toLong() * 1000L))
+        routeInfo.text = "${formatDistance(remaining)} remaining  ·  ${formatDuration(seconds)}  ·  ETA $eta"
+    }
+
     private fun stopNavigation() {
         isNavigating = false
         setNavigationButtons(false)
         if (watchConnected) watchDataLayer.sendJson("""{"type":"navigation_stop"}""")
-        routeInfo.text = if (destinationName.isNotBlank()) destinationName else "Choose a destination to see the route"
-        mapView.invalidate()
+        routeInfo.text = if (routePoints.isNotEmpty()) "${formatDistance(routeDistanceMeters)}  ·  ${formatDuration(routeDurationSeconds)}" else "Search for a place to get directions"
     }
 
     private fun setNavigationButtons(active: Boolean) {
@@ -348,19 +468,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun computeRouteAndDisplay(onReady: (() -> Unit)? = null) {
-        val origin = currentLocation ?: run {
-            routeInfo.text = "Waiting for GPS location…"
-            return
-        }
+        val origin = currentLocation ?: run { routeInfo.text = "Waiting for GPS location…"; return }
         val dest = destination ?: return
         val requestId = ++routeSequence
         routeRequestInFlight = true
         val url = "https://router.project-osrm.org/route/v1/driving/${origin.longitude},${origin.latitude};${dest.longitude},${dest.latitude}?overview=full&geometries=geojson&steps=true"
         Thread {
             try {
-                val request = Request.Builder().url(url).header("User-Agent", "MapsWear/1.2").build()
+                val request = Request.Builder().url(url).header("User-Agent", "MapsWear/1.3").build()
                 http.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IllegalStateException("Routing returned HTTP ${response.code}")
+                    if (!response.isSuccessful) throw IllegalStateException("Routing service HTTP ${response.code}")
                     val json = JsonParser.parseString(response.body?.string() ?: "{}").asJsonObject
                     val routes = json.getAsJsonArray("routes")
                     if (routes.size() == 0) throw IllegalStateException("No drivable route found")
@@ -378,18 +495,18 @@ class MainActivity : AppCompatActivity() {
                         routePoints = points
                         routeDistanceMeters = distance
                         routeDurationSeconds = duration
-                        drawRoute()
-                        routeInfo.text = "${formatDistance(distance)}  •  ${formatDuration(duration)}"
-                        if (isNavigating) syncNavigationToWatch()
+                        updateMapOverlays()
+                        routeInfo.text = "${formatDistance(distance)}  ·  ${formatDuration(duration)}"
+                        if (isNavigating) { updateNavigationProgress(); syncNavigationToWatch() }
                         onReady?.invoke()
                     }
                 }
             } catch (error: Exception) {
                 Timber.e(error, "Route request failed")
                 runOnUiThread {
-                    routeRequestInFlight = false
                     if (requestId == routeSequence) {
-                        routeInfo.text = "Couldn't calculate route. Try another destination."
+                        routeRequestInFlight = false
+                        routeInfo.text = "Couldn't calculate route. Check connection or choose another place."
                         Toast.makeText(this, error.localizedMessage ?: "Route failed", Toast.LENGTH_LONG).show()
                     }
                 }
@@ -397,16 +514,34 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun drawRoute() {
-        routePolyline?.let { mapView.overlays.remove(it) }
-        routePolyline = Polyline().apply {
-            color = android.graphics.Color.rgb(26, 115, 232)
-            width = 11f
-            setPoints(routePoints)
-        }
-        mapView.overlays.add(routePolyline)
-        if (routePoints.isNotEmpty()) mapView.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 80)
-        mapView.invalidate()
+    private fun toggleDarkMode() {
+        isDarkMode = !isDarkMode
+        getSharedPreferences("mapswear", MODE_PRIVATE).edit().putBoolean("dark_mode", isDarkMode).apply()
+        applyTheme()
+        loadMapStyle()
+        if (watchConnected) watchDataLayer.sendJson("""{"type":"map_theme","dark":$isDarkMode}""")
+    }
+
+    private fun applyTheme() {
+        val background = if (isDarkMode) 0xFF202124.toInt() else 0xFFFFFFFF.toInt()
+        val foreground = if (isDarkMode) 0xFFE8EAED.toInt() else 0xFF202124.toInt()
+        val secondary = if (isDarkMode) 0xFFBDC1C6.toInt() else 0xFF5F6368.toInt()
+        root.setBackgroundColor(background)
+        searchBar.setBackgroundColor(background)
+        routePanel.setBackgroundColor(background)
+        suggestions.setBackgroundColor(background)
+        searchInput.setTextColor(foreground)
+        searchInput.setHintTextColor(secondary)
+        routeInfo.setTextColor(foreground)
+        statusText.setTextColor(secondary)
+        findViewById<TextView>(R.id.mapAttribution).setTextColor(secondary)
+        findViewById<TextView>(R.id.mapAttribution).setBackgroundColor(if (isDarkMode) 0xCC202124.toInt() else 0xCCFFFFFF.toInt())
+        darkButton.text = if (isDarkMode) "☀" else "☾"
+        darkButton.setTextColor(foreground)
+        darkButton.backgroundTintList = android.content.res.ColorStateList.valueOf(background)
+        findViewById<Button>(R.id.btnConnectWatch).backgroundTintList = android.content.res.ColorStateList.valueOf(if (isDarkMode) 0xFF3C4043.toInt() else 0xFFE8EAED.toInt())
+        findViewById<Button>(R.id.btnConnectWatch).setTextColor(foreground)
+        suggestions.setBackgroundColor(background)
     }
 
     private fun formatDistance(meters: Double): String =
@@ -424,22 +559,20 @@ class MainActivity : AppCompatActivity() {
         return results[0].toDouble()
     }
 
+    override fun onStart() { super.onStart(); mapView.onStart() }
     override fun onResume() {
         super.onResume()
         mapView.onResume()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startLocationUpdates()
     }
-
-    override fun onPause() {
-        super.onPause()
-        mapView.onPause()
-        fusedLocationClient.removeLocationUpdates(locationCallback)
-    }
-
+    override fun onPause() { super.onPause(); mapView.onPause(); fusedLocationClient.removeLocationUpdates(locationCallback) }
+    override fun onStop() { super.onStop(); mapView.onStop() }
+    override fun onLowMemory() { super.onLowMemory(); mapView.onLowMemory() }
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView.onSaveInstanceState(outState) }
     override fun onDestroy() {
         super.onDestroy()
         searchTask?.let { mainHandler.removeCallbacks(it) }
-        mapView.onDetach()
         fusedLocationClient.removeLocationUpdates(locationCallback)
+        mapView.onDestroy()
     }
 }
