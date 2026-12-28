@@ -238,11 +238,14 @@ class MainActivity : AppCompatActivity() {
         Thread {
             try {
                 val response = client.newCall(request).execute()
-                if (response.isSuccessful && response.body() != null) {
-                    val routeJson = response.body().string()
-                    parseRouteFromOSRM(routeJson)
-                } else {
-                    Timber.d("OSRM request failed: ${response.code()}")
+                response.use {
+                    val body = it.body
+                    if (it.isSuccessful && body != null) {
+                        val routeJson = body.string()
+                        parseRouteFromOSRM(routeJson)
+                    } else {
+                        Timber.d("OSRM request failed: ${it.code}")
+                    }
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Error fetching route from OSRM")
