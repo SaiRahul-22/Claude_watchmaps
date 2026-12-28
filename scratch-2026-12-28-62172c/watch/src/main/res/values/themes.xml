@@ -19,8 +19,7 @@
         <item name="colorOnSurface">#E0E0E0</item>
 
         <!-- Navigation -->
-        <item name="colorNavigationBar">#121212</item>
-        <item name="colorOnNavigationBar">#E0E0E0</item>
+        <item name="android:navigationBarColor">#121212</item>
 
         <!-- Status bar -->
         <item name="android:statusBarColor">#121212</item>
