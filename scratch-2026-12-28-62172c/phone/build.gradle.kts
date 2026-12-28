@@ -11,8 +11,8 @@ android {
         applicationId = "com.sairahul.watchnmaps"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -20,9 +20,9 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("../signing.keystore")
-            storePassword = "password"
-            keyAlias = "watchnmaps"
-            keyPassword = "password"
+            storePassword = System.getenv("MAPSWEAR_STORE_PASSWORD") ?: error("Missing MAPSWEAR_STORE_PASSWORD")
+            keyAlias = System.getenv("MAPSWEAR_KEY_ALIAS") ?: error("Missing MAPSWEAR_KEY_ALIAS")
+            keyPassword = System.getenv("MAPSWEAR_KEY_PASSWORD") ?: error("Missing MAPSWEAR_KEY_PASSWORD")
         }
     }
 
