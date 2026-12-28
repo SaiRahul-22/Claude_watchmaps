@@ -1,88 +1,128 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/activityMain"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="?android:attr/colorBackground">
+    android:background="#F4F6F8">
 
-    <!-- Top toolbar -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:background="?attr/colorPrimary"
-        android:padding="8dp">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/app_name"
-            android:textColor="#FFFFFF"
-            android:textStyle="bold"
-            android:textSize="20sp" />
-
-        <Button
-            android:id="@+id/btnConnectWatch"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/action_connect_watch"
-            android:textColor="#FFFFFF"
-            android:background="?attr/colorOnPrimary" />
-    </LinearLayout>
-
-    <!-- Map view -->
     <org.osmdroid.views.MapView
         android:id="@+id/mapView"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clickable="true"
-        android:enabled="true" />
+        android:layout_height="match_parent" />
 
-    <!-- Bottom control bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:background="?attr/colorSurface"
-        android:padding="8dp">
+        android:layout_gravity="top"
+        android:orientation="vertical"
+        android:padding="12dp">
 
-        <Button
-            android:id="@+id/btnSearch"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/action_search"
-            android:background="?attr/colorOnPrimaryContainer" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#FFFFFF"
+            android:elevation="8dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="6dp">
 
-        <Button
-            android:id="@+id/btnStartNav"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/label_start"
-            android:background="?attr/colorPrimary" />
+            <EditText
+                android:id="@+id/searchInput"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:hint="Search places, restaurants, addresses"
+                android:singleLine="true"
+                android:textColor="#202124"
+                android:textColorHint="#777777"
+                android:imeOptions="actionSearch"
+                android:inputType="textCapSentences" />
 
-        <Button
-            android:id="@+id/btnStopNav"
-            android:layout_width="0dp"
+            <Button
+                android:id="@+id/btnConnectWatch"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:minWidth="0dp"
+                android:text="Watch"
+                android:textAllCaps="false" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/suggestionsContainer"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/label_stop"
-            android:background="?attr/colorOnPrimary"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:elevation="8dp"
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Status bar at bottom -->
-    <TextView
+    <Button
+        android:id="@+id/btnMyLocation"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_gravity="end|center_vertical"
+        android:layout_margin="14dp"
+        android:minWidth="0dp"
+        android:text="◎"
+        android:textSize="24sp"
+        android:textColor="#1A73E8"
+        android:backgroundTint="#FFFFFF"
+        android:elevation="8dp" />
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:id="@+id/connectionStatus"
-        android:text="@string/label_not_connected"
-        android:background="?attr/colorSurface"
-        android:padding="4dp"
-        android:textColor="?attr/colorOnSurface"
-        android:gravity="center" />
-</LinearLayout>
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:background="#FFFFFF"
+        android:elevation="12dp"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/routeInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Choose a destination to see the route"
+            android:textColor="#202124"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:paddingBottom="8dp" />
+
+        <TextView
+            android:id="@+id/connectionStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Watch not connected"
+            android:textColor="#5F6368"
+            android:textSize="12sp"
+            android:paddingBottom="8dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnStartNav"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:text="Start"
+                android:textAllCaps="false"
+                android:backgroundTint="#188038"
+                android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/btnStopNav"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:text="End"
+                android:textAllCaps="false"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
