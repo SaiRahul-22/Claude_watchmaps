@@ -112,7 +112,8 @@ class WatchMainActivity : AppCompatActivity() {
             mapReady = true
             addMapLayers(style)
             updateMapOverlays()
-            if (routePoints.size >= 2) fitRoute()
+            if (routePoints.size >= 2 && !navigating) fitRoute()
+            else if (navigating) userPoint?.let { map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(it.latitude,it.longitude),15.5)) }
             else userPoint?.let { point -> map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(point.latitude,point.longitude),15.5)) }
         }
     }
@@ -180,8 +181,12 @@ class WatchMainActivity : AppCompatActivity() {
                         hasPhoneData = true
                         setConnectionDot(true)
                         updateMapOverlays()
-                        if (routePoints.isEmpty()) map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(userPoint!!.latitude,userPoint!!.longitude),15.5))
-                        if (navigating) updateNavigationMetrics()
+                        if (navigating) {
+                            map?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(userPoint!!.latitude,userPoint!!.longitude)))
+                            updateNavigationMetrics()
+                        } else if (routePoints.isEmpty()) {
+                            map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(userPoint!!.latitude,userPoint!!.longitude),15.5))
+                        }
                     }
                     "navigation_bundle" -> {
                         routePoints = parseRoutePoints(json)
