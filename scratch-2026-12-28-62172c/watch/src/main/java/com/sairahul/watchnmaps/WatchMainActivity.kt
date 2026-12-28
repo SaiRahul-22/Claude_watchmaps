@@ -12,6 +12,7 @@ import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 import com.google.gson.JsonParser
 import org.maplibre.android.MapLibre
+import okhttp3.OkHttpClient
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
