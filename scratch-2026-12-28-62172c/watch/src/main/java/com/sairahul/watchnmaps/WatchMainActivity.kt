@@ -185,7 +185,7 @@ class WatchMainActivity : AppCompatActivity() {
             setPoints(routePoints)
         }
         mapView.overlays.add(routePolyline)
-        mapView.controller.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 48)
+        mapView.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 48)
         mapView.invalidate()
     }
 
