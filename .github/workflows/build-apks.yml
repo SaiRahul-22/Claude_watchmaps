@@ -1,4 +1,4 @@
-name: Build Phone and Watch APKs
+name: Build MapsWear Phone and Watch APKs
 
 on:
   push:
@@ -11,6 +11,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      MAPSWEAR_STORE_PASSWORD: ${{ secrets.MAPSWEAR_STORE_PASSWORD }}
+      MAPSWEAR_KEY_ALIAS: ${{ secrets.MAPSWEAR_KEY_ALIAS }}
+      MAPSWEAR_KEY_PASSWORD: ${{ secrets.MAPSWEAR_KEY_PASSWORD }}
     steps:
       - name: Download repository source
         env:
@@ -41,15 +45,18 @@ jobs:
         with:
           gradle-version: '8.4'
 
-      - name: Create temporary signing key
+      - name: Restore persistent MapsWear signing key
         working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MAPSWEAR_KEYSTORE_BASE64 }}
         run: |
-          keytool -genkeypair -v \
-            -keystore signing.keystore \
-            -alias watchnmaps \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass password -keypass password \
-            -dname "CN=WatchNMaps, OU=Android, O=SaiRahul, L=Unknown, ST=Unknown, C=US"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$MAPSWEAR_STORE_PASSWORD" ] || [ -z "$MAPSWEAR_KEY_ALIAS" ] || [ -z "$MAPSWEAR_KEY_PASSWORD" ]; then
+            echo "::error::Persistent signing is not configured. Add the four MapsWear signing secrets in GitHub repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > signing.keystore
+          keytool -list -keystore signing.keystore -storepass "$MAPSWEAR_STORE_PASSWORD" -alias "$MAPSWEAR_KEY_ALIAS" >/dev/null
+          echo "Persistent MapsWear signing key restored."
 
       - name: Build both APKs
         working-directory: ${{ env.PROJECT_DIR }}
@@ -59,7 +66,7 @@ jobs:
       - name: Upload phone APK
         uses: actions/upload-artifact@v4
         with:
-          name: Watch-n-Maps-Phone-APK
+          name: MapsWear-Phone-APK
           path: ${{ env.PROJECT_DIR }}/phone/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -67,7 +74,7 @@ jobs:
       - name: Upload watch APK
         uses: actions/upload-artifact@v4
         with:
-          name: Watch-n-Maps-Watch-APK
+          name: MapsWear-Watch-APK
           path: ${{ env.PROJECT_DIR }}/watch/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
