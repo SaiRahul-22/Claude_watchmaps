@@ -182,6 +182,9 @@ class MainActivity : AppCompatActivity() {
             mapReady = true
             addMapLayers(style)
             updateMapOverlays()
+            if (destination == null) currentLocation?.let { location ->
+                map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.latitude, location.longitude), 16.5))
+            }
         }
     }
 
@@ -189,7 +192,6 @@ class MainActivity : AppCompatActivity() {
         if (style.getSource(USER_SOURCE) == null) style.addSource(GeoJsonSource(USER_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
         if (style.getSource(DEST_SOURCE) == null) style.addSource(GeoJsonSource(DEST_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
         if (style.getSource(ROUTE_SOURCE) == null) {
-            val safeLine = LineString.fromLngLats(listOf(Point.fromLngLat(78.9627,20.5937), Point.fromLngLat(78.9628,20.5938)))
             style.addSource(GeoJsonSource(ROUTE_SOURCE, "{\"type\":\"FeatureCollection\",\"features\":[]}"))
         }
         if (style.getLayer(ROUTE_LAYER) == null) {
