@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Watch n Maps</string>
+    <string name="app_name">MapsWear</string>
     <string name="action_search">Search</string>
     <string name="action_connect_watch">Connect to Watch</string>
     <string name="action_disconnect">Disconnect</string>
